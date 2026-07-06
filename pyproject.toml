@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mercure-publisher"
+version = "0.1.0"
+description = "Typed Python client to publish updates to a Mercure Hub, with Redis-backed JWT caching support"
+authors = [
+  { name="Not Empty Foundation", email="dev@not-empty.org" },
+]
+readme = "README.md"
+requires-python = ">=3.9"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = ["httpx", "PyJWT", "redis"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "respx", "fakeredis"]
+
+[project.urls]
+Homepage = "https://github.com/not-empty/mercure-publisher-python"
+Issues = "https://github.com/not-empty/mercure-publisher-python/issues"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
