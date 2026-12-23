@@ -17,6 +17,7 @@ def make_config(**overrides: object) -> MercureConfig:
     defaults: dict[str, object] = {
         "hub_url": HUB_URL,
         "publisher_jwt_key": "!secret!",
+        "issuer": "https://issuer.example.com",
         "publish_topics": ["*"],
     }
     defaults.update(overrides)
@@ -118,3 +119,10 @@ async def test_async_publish_raises_on_error_response() -> None:
             await publisher.publish("https://example.com/books/1", data="payload")
 
     assert exc_info.value.status_code == 500
+
+
+@pytest.mark.parametrize("bad_id", ["", " leading", "trailing ", "caf\u00e9", "tab\tid"])
+def test_publish_rejects_ids_the_hub_would_refuse(bad_id: str) -> None:
+    with MercurePublisher(make_config()) as publisher:
+        with pytest.raises(MercurePublishError):
+            publisher.publish("https://example.com/books/1", data={}, id=bad_id)

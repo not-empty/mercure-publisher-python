@@ -10,6 +10,7 @@ def make_config(**overrides: object) -> MercureConfig:
     defaults: dict[str, object] = {
         "hub_url": "https://hub.example.com/.well-known/mercure",
         "publisher_jwt_key": "!secret!",
+        "issuer": "https://issuer.example.com",
         "publish_topics": ["*"],
     }
     defaults.update(overrides)
@@ -22,6 +23,9 @@ def test_valid_config_has_expected_defaults() -> None:
     assert config.jwt_ttl_seconds == 3600
     assert config.redis_config is None
     assert config.request_timeout == 10.0
+    assert config.audience is None
+    assert config.token_audience == config.hub_url
+    assert config.client_id == "mercure-publisher"
 
 
 @pytest.mark.parametrize(
@@ -30,6 +34,10 @@ def test_valid_config_has_expected_defaults() -> None:
         {"hub_url": ""},
         {"publisher_jwt_key": ""},
         {"publish_topics": []},
+        {"publish_topics": [""]},
+        {"publish_topics": [{"match_type": "urlpattern"}]},
+        {"issuer": ""},
+        {"client_id": ""},
         {"jwt_ttl_seconds": 0},
         {"jwt_ttl_seconds": -1},
         {"request_timeout": 0},

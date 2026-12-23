@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -9,6 +10,8 @@ import jwt
 
 from mercure_publisher.config import MercureConfig
 from mercure_publisher.token_cache import RedisTokenCache, TokenCache
+
+AUTHORIZATION_DETAIL_TYPE = "https://mercure.rocks/authorization-detail"
 
 # Small safety margin so a cached token is never handed out a few seconds
 # before it actually expires (avoids a "valid when cached, expired on arrival" race).
@@ -30,6 +33,9 @@ class JwtProvider:
             "hub_url": self._config.hub_url,
             "publisher_jwt_key": self._config.publisher_jwt_key,
             "publish_topics": self._config.publish_topics,
+            "issuer": self._config.issuer,
+            "audience": self._config.token_audience,
+            "client_id": self._config.client_id,
             "jwt_algorithm": self._config.jwt_algorithm,
             "jwt_additional_claims": self._config.jwt_additional_claims,
         }
@@ -38,10 +44,35 @@ class JwtProvider:
         ).hexdigest()
         return f"jwt:{digest}"
 
+    def _topic_grants(self) -> list[dict[str, str]]:
+        return [
+            dict(topic) if isinstance(topic, dict) else {"match": topic}
+            for topic in self._config.publish_topics
+        ]
+
     def _build_claims(self) -> dict[str, Any]:
+        # An OAuth 2.0 JWT access token (RFC 9068), as Mercure 1.x requires. Additional claims go
+        # first so they can never override the ones the hub validates.
+        now = datetime.now(timezone.utc)
         claims: dict[str, Any] = dict(self._config.jwt_additional_claims or {})
-        claims["mercure"] = {"publish": self._config.publish_topics}
-        claims["exp"] = datetime.now(timezone.utc) + timedelta(seconds=self._config.jwt_ttl_seconds)
+        claims.update(
+            {
+                "iss": self._config.issuer,
+                "aud": self._config.token_audience,
+                "sub": self._config.client_id,
+                "client_id": self._config.client_id,
+                "iat": now,
+                "exp": now + timedelta(seconds=self._config.jwt_ttl_seconds),
+                "jti": str(uuid.uuid4()),
+                "authorization_details": [
+                    {
+                        "type": AUTHORIZATION_DETAIL_TYPE,
+                        "actions": ["publish"],
+                        "topics": self._topic_grants(),
+                    }
+                ],
+            }
+        )
         return claims
 
     def _encode(self) -> str:
@@ -49,6 +80,7 @@ class JwtProvider:
             self._build_claims(),
             self._config.publisher_jwt_key,
             algorithm=self._config.jwt_algorithm,
+            headers={"typ": "at+jwt"},
         )
 
     def _cache_ttl_seconds(self) -> int:
