@@ -19,6 +19,16 @@ def _serialize_data(data: dict[str, Any] | str) -> str:
     return data if isinstance(data, str) else json.dumps(data)
 
 
+def _validate_id(id: str) -> None:
+    # Mercure 1.1.7+ answers 400 to such ids: they would not come back unchanged in Last-Event-ID.
+    printable_ascii = all(" " <= char <= "~" for char in id)
+    if not id or not printable_ascii or id != id.strip(" "):
+        raise MercurePublishError(
+            "Update id must be printable ASCII without leading or trailing spaces "
+            "(percent-encode non-ASCII characters)"
+        )
+
+
 def _build_form_body(
     topic: str | list[str],
     data: dict[str, Any] | str,
@@ -36,6 +46,7 @@ def _build_form_body(
     if private:
         form.append(("private", "on"))
     if id is not None:
+        _validate_id(id)
         form.append(("id", id))
     if type is not None:
         form.append(("type", type))

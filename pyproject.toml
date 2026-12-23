@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mercure-publisher"
-version = "0.1.0"
+version = "0.2.0"
 description = "Typed Python client to publish updates to a Mercure Hub, with Redis-backed JWT caching support"
 authors = [
   { name="Not Empty Foundation", email="dev@not-empty.org" },
